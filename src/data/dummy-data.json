@@ -1,0 +1,42 @@
+{
+  "generalInformation": {
+    "creationDate": "2007-10-30",
+    "companyCode": "0007",
+    "plant": "1234",
+    "purchasingOrganization": "Z111"
+  },
+  "attachmentAnalysis": {
+    "analysis": [
+      {
+        "content": [
+          { "text": "The supplier quotation and product specification have been reviewed." }
+        ]
+      }
+    ]
+  },
+  "catalogRecommendation": {
+    "userChoice": {
+      "source": "IBP Choice",
+      "item": "Apple Headset 2pro",
+      "supplier": "Logon S.A.",
+      "amount": "",
+      "currency": "USD"
+    },
+    "catalogOption": {
+      "source": "Catalog Recommendation",
+      "item": "Apple Headset 2 Pro",
+      "supplier": "KADIA Produktion GmbH Co",
+      "amount": 490,
+      "currency": "EUR"
+    }
+  },
+  "splitExamination": {
+    "months": [
+      { "requestorName": "Andrei Zhmurouski(BD/PTD-S2P7)", "supplier": "Logon S.A.", "totalAmount": 0 },
+      { "requestorName": "Andrei Zhmurouski(BD/PTD-S2P7)", "supplier": "Logon S.A.", "totalAmount": 8000 },
+      { "requestorName": "Andrei Zhmurouski(BD/PTD-S2P7)", "supplier": "Logon S.A.", "totalAmount": 24500 },
+      { "requestorName": "Andrei Zhmurouski(BD/PTD-S2P7)", "supplier": "Logon S.A.", "totalAmount": 2000 }
+    ]
+  },
+  "easyRfqNegotiation": {}
+}
