@@ -1,8 +1,14 @@
 # --- STEP 1: Temporary Build Room ---
 FROM node:22-alpine AS builder
+
+ARG http_proxy: http://10.143.0.177:8080
+ARG https_proxy: http://10.143.0.177:8080
+ARG HTTP_PROXY: http://10.143.0.177:8080
+ARG HTTPS_PROXY: http://10.143.0.177:8080
+
 WORKDIR /app
 COPY package*.json ./
-RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci
+RUN npm ci
 COPY . .
 RUN npm run build
 
