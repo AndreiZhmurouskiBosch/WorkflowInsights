@@ -8,7 +8,7 @@ ARG HTTPS_PROXY: http://10.143.0.177:8080
 
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci
+RUN npm ci --loglevel verbose
 COPY . .
 RUN npm run build
 
