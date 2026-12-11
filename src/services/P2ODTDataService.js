@@ -1,100 +1,186 @@
-import credentials from '../data/credentials.json';
+const credentialFiles = import.meta.glob('../data/credentials.json', { import: 'default' });
+
+const DEFAULT_API_BASE_URL =
+  'https://p2o-dt-data-api-ci-ibuy-accounting.apps.de3pro.osh.ipz001.internal.bosch.cloud';
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function getApiBaseUrl() {
+  const configured = import.meta.env.VITE_DATA_API_BASE_URL;
+  return (configured || DEFAULT_API_BASE_URL).replace(/\/+$/, '');
+}
+
+async function resolveAuthHeaders() {
+  const headers = { Accept: 'application/json' };
+  const credentials = await credentialFiles['../data/credentials.json']?.();
+  if (credentials?.key_type && credentials?.api_key) {
+    headers[credentials.key_type] = credentials.api_key;
+    return headers;
+  }
+  const envApiKey = import.meta.env.VITE_DATA_API_KEY;
+  if (envApiKey) {
+    headers['X-API-Key'] = envApiKey;
+  }
+  return headers;
+}
+
+async function parseErrorResponse(response) {
+  let code = null;
+  let message = `Request failed (${response.status} ${response.statusText})`;
+  try {
+    const body = await response.json();
+    const detail = body?.detail;
+    if (typeof detail === 'string' && detail.trim()) {
+      message = detail.trim();
+    } else if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
+      code = detail.code ?? null;
+      if (typeof detail.message === 'string' && detail.message.trim()) {
+        message = detail.message.trim();
+      }
+    } else if (Array.isArray(detail) && detail.length > 0) {
+      const first = detail[0];
+      if (typeof first?.msg === 'string') {
+        message = first.msg;
+      }
+    }
+  } catch {
+    // Response was not JSON; keep HTTP status text fallback.
+  }
+  return { code, message };
+}
 
 export class P2ODTDataService {
-    // URL construction for API requests
-    static URLbase = 'https://p2o-dt-data-api-ci-ibuy-accounting.apps.de3pro.osh.ipz001.internal.bosch.cloud';
-    static URLmethod = 'api/v1/data/shopping-carts';
-    static URLsubCategory = 'insight';
+  static URLbase = DEFAULT_API_BASE_URL;
+  static URLmethod = 'api/v1/data/shopping-carts';
+  static URLsubCategory = 'insight';
 
-    static async fetchDTData(){
-        //Preparing URL parameters from the inbound call
-        const URLinboundParameters = new URLSearchParams(window.location.search);
-        const shoppingCartId = URLinboundParameters.get('SCID');
-        const system = URLinboundParameters.get('system');
-        const client = URLinboundParameters.get('client');
+  static parseLocation(location = window.location) {
+    const params = new URLSearchParams(location.search);
+    const system = params.get('system')?.trim() || null;
+    const client = params.get('client')?.trim() || null;
+    const rawSegments = location.pathname
+      .replace(/^\/+|\/+$/g, '')
+      .split('/')
+      .filter(Boolean);
 
-        // Validating inbound parameters
-        //if (!shoppingCartId || !system || !client) {
-        //    throw new Error('Missing required inbound parameters: SCID, system, or client');
-        //}
+    if (rawSegments.length > 1) {
+      return {
+        reference: '',
+        system: null,
+        client: null,
+        pathError: 'Expected URL format: /<wescale-uuid> or /<cart-number>?system=phl&client=011',
+      };
+    }
 
-        //Preparing URL parameters for outbound API request
-        const URLoutboundParameters = new URLSearchParams({
-            system: system,
-            client: client
-        });
-
-        // Core response
-        const responseContainer = {
-            verdict: false,       // Reason Code
-            errorMessage: null,   // Error message if any
-
-            // Response content
-            title: null,
-            approvalStatus: null,
-            itemCount: null,
-            attachmentCount: null,
-            requesters: [],
-            requesterCount: null,
-            requestedTotals: [],
-            suppliers: [],
-            supplierCount: null
+    let reference;
+    if (rawSegments.length === 1) {
+      try {
+        reference = decodeURIComponent(rawSegments[0]).trim();
+      } catch {
+        return {
+          reference: '',
+          system: null,
+          client: null,
+          pathError: 'Invalid URL encoding in shopping cart reference.',
         };
+      }
+    } else {
+      reference = params.get('SCID')?.trim() || '';
+    }
 
-        try {
-            const response = await fetch(`${P2ODTDataService.URLbase}/${P2ODTDataService.URLmethod}/${shoppingCartId}/${P2ODTDataService.URLsubCategory}?${URLoutboundParameters}`,
-                {
-                    method: 'GET',
-                    headers: {
-                        [credentials.key_type]: credentials.api_key,
-                        'Accept': 'application/json'
-                    }
-                }
-            );
+    return { reference, system, client, pathError: null };
+  }
 
-            if(!response.ok){
-                throw new Error(`Failed to fetch Digital Twin data: ${response.status} ${response.statusText}`);
-            }
+  static buildAppUrl({ reference, system = null, client = null }) {
+    const trimmed = reference.trim();
+    if (!trimmed) {
+      return '/';
+    }
+    const path = `/${encodeURIComponent(trimmed)}`;
+    if (UUID_PATTERN.test(trimmed)) {
+      return path;
+    }
+    const query = new URLSearchParams();
+    if (system) query.set('system', system);
+    if (client) query.set('client', client);
+    const qs = query.toString();
+    return qs ? `${path}?${qs}` : path;
+  }
 
-            const jsonResponse = await response.json();
+  static async fetchInsight({ reference, system = null, client = null, signal } = {}) {
+    if (!reference) {
+      return {
+        ok: false,
+        status: null,
+        code: 'missing_reference',
+        errorMessage: null,
+        data: null,
+      };
+    }
 
-            //Validation of the response content
-            
-            //Assignment of the response content from the API response
-            responseContainer.title = jsonResponse.cart.title;
-            responseContainer.approvalStatus = jsonResponse.cart.status;
-            responseContainer.itemCount = jsonResponse.cart.item_count;
-            responseContainer.attachmentCount = jsonResponse.cart.attachment_count;
+    const outboundParams = new URLSearchParams();
+    if (system) outboundParams.set('system', system);
+    if (client) outboundParams.set('client', client);
 
-            responseContainer.requesters = jsonResponse.request.requesters.map((item) => {
-                // Perform any necessary transformation on each requester item here
-                return {
-                    requesterName: item.name,
-                    requesterRole: item.role
-                };
-            });
-            responseContainer.requesterCount = jsonResponse.request.requester_count;
-            responseContainer.requestedTotals = jsonResponse.request.requested_totals.map((item) => { 
-                return {
-                    totalAmount: item.amount,
-                    currency: item.currency
-                };
-            });
+    const baseUrl = getApiBaseUrl();
+    const qs = outboundParams.toString();
+    const url = `${baseUrl}/${P2ODTDataService.URLmethod}/${encodeURIComponent(reference)}/${P2ODTDataService.URLsubCategory}${qs ? `?${qs}` : ''}`;
 
-            responseContainer.suppliers = jsonResponse.supplier_status.suppliers.map((item) => {
-                return {
-                    supplierNumber: item.code,
-                    supplierName: item.name
-                };
-            });
-            responseContainer.supplierCount = jsonResponse.supplier_status.supplier_count;
+    try {
+      const headers = await resolveAuthHeaders();
+      const response = await fetch(url, { method: 'GET', headers, signal });
 
-            //Finally, Reason Code is set
-            responseContainer.verdict = true;
+      if (!response.ok) {
+        const { code, message } = await parseErrorResponse(response);
+        return {
+          ok: false,
+          status: response.status,
+          code,
+          errorMessage: message,
+          data: null,
+        };
+      }
 
-        } catch (error) {
-            responseContainer.errorMessage = error.message; 
-        }
-        return responseContainer;
-    }    
+      const data = await response.json();
+      return {
+        ok: true,
+        status: response.status,
+        code: null,
+        errorMessage: null,
+        data,
+      };
+    } catch (error) {
+      if (error?.name === 'AbortError') {
+        return {
+          ok: false,
+          status: null,
+          code: 'aborted',
+          errorMessage: null,
+          data: null,
+        };
+      }
+      return {
+        ok: false,
+        status: null,
+        code: 'network_error',
+        errorMessage: error?.message || 'Failed to reach Digital Twin Data API',
+        data: null,
+      };
+    }
+  }
+
+  static async fetchDTData(signal) {
+    const query = P2ODTDataService.parseLocation(window.location);
+    if (query.pathError) {
+      return {
+        ok: false,
+        status: null,
+        code: 'invalid_path',
+        errorMessage: query.pathError,
+        data: null,
+      };
+    }
+    return P2ODTDataService.fetchInsight({ ...query, signal });
+  }
 }

@@ -1,41 +1,47 @@
 # Shopping Cart Insights
 
-## Temporary Shopping Cart Data
+Frontend SPA for reviewing canonical shopping cart insights served by `p2o_dt_data_api` (`GET /api/v1/data/shopping-carts/{reference}/insight`).
 
-Edit [src/data/dummy-data.json](src/data/dummy-data.json) to change pane values. Each of the nine panes has its own subsection. Keep its keys unchanged; attribute labels are defined separately in the UI.
+## Run locally
 
-- `generalInformation` contains the eight displayed General Information fields and the currency, arranged in two columns.
-- `requesterDetails` contains `internalBusinessPartner` and `department`, displayed in two columns. Their initial values are samples.
-- `currentApprovalStatus` supplies the Approval Process pane through `ongoingApprovalStep`. Its initial value is a sample.
-- `supplierStatus` supplies Supplier Information through `supplier`, `supplierNumber`, and `isStrategicSupplier`. The initial values are samples; keep the supplier number as a string. Set `isStrategicSupplier` to the JSON boolean `true` for a light-green Yes or `false` for a burgundy No.
-- `attachmentAnalysis` contains numeric `attachmentsNumber` and an `analysis` array of paragraphs. Each paragraph has a `content` array of text runs: `{ "text": "Example", "bold": true, "italic": true }`. The formatting flags are optional. React renders this structured rich text read-only; raw HTML is not supported. Both fields are stacked at full width, and the analysis area has a 96px minimum height that grows with its content.
-- `catalogRecommendation` contains `userChoice` and `catalogOption`. Each has `source`, `item`, `supplier`, numeric `amount`, and `currency`. These supply the two headerless rows in Catalog availability. The sample user choice matches General Information and Supplier Information; keep these values aligned when editing the fixture. The catalog amount is green only when it is strictly lower and both currencies match; no currency conversion is performed.
-- `splitExamination.months` contains exactly four records, ordered current month first, followed by the previous three months. Each has `supplier` and numeric `totalAmount` in EUR. Month labels follow the current calendar month automatically, including across year boundaries; sample amounts stay in their relative positions until updated. The footer sums all four amounts and stays bold without highlighting, regardless of its value. Monthly amounts strictly above EUR 20,000 have a yellow background; exactly EUR 20,000 is not highlighted.
-- The remaining two pane subsections are empty placeholders for future data.
+Use Node.js 22.12 or later in the Node 22 series, or Node.js 24. From PowerShell in this folder, install the locked dependencies and start Vite:
 
-- Use `YYYY-MM-DD` for `creationDate` and `deliveryDate`; the page displays dates as `DD.MM.YYYY`.
-- Use numbers for `totalAmount` and `numberOfItems`.
-- Set `currency` to a three-letter currency code, such as `EUR`. It is displayed together with `totalAmount`, not as a separate attribute.
-- Keep `companyCode`, `plant`, and `purchasingOrganization` as strings to preserve leading zeroes.
-- Save the JSON while `npm run dev` is running to refresh the displayed values.
+```powershell
+npm.cmd ci
+npm.cmd run dev
+```
 
-The page contains nine sections. Approval and supplier status share a row on desktop and stack on mobile. Only Request Additional Information is collapsible; its action is disabled pending backend integration. EasyRFQ Negotiation remains empty.
+Open the local URL printed by Vite (usually `http://localhost:5173`). Press `Ctrl+C` in the terminal to stop the server.
 
-Run `npm run build` and `npm run lint` to validate changes.
+The lockfile downloads the Bosch UI kit from [Bosch Artifactory](https://artifactory.boschdevcloud.com/artifactory/api/npm/lab000089-npm-release-local/). If installation returns HTTP 401 for an `@bosch` package, configure npm authentication for that registry using your Bosch Artifactory account, then retry `npm.cmd ci`.
 
-## Vite Template Notes
+## URL Routing
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The app resolves shopping cart references directly from the URL path (Nginx is already configured with `try_files $uri $uri/ /index.html;` for SPA routes):
 
-Currently, two official plugins are available:
+- **Wescale UUID (primary):** `http://localhost:5173/<wescale-uuid>`
+- **PHL / SRM cart number:** `http://localhost:5173/<cart-number>?system=phl&client=011` (`system` and `client` are optional disambiguators)
+- **Legacy query format (supported):** `http://localhost:5173/?SCID=<reference>&system=phl&client=011`
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Opening `/` displays a lookup bar where you can enter a Wescale UUID or PHL/SRM number and navigate directly to `/<reference>`.
 
-## React Compiler
+## Backend Configuration (`p2o_dt_data_api`)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+By default, [src/services/P2ODTDataService.js](src/services/P2ODTDataService.js) calls the OpenShift `p2o-dt-data-api` service. To point to a local `p2o_dt_data_api` instance (default Compose port `8600`), create a gitignored `.env.local` file in the project root:
 
-## Expanding the ESLint configuration
+```dotenv
+VITE_DATA_API_BASE_URL=http://localhost:8600
+# Optional: only required if DATA_API_API_KEY is configured on p2o_dt_data_api
+# VITE_DATA_API_KEY=your-api-key
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Alternatively, local `src/data/credentials.json` (`{ "key_type": "X-API-Key", "api_key": "..." }`, gitignored) continues to be supported and takes precedence over `VITE_DATA_API_KEY`.
+
+## Validation
+
+Run lint and build before deploying:
+
+```powershell
+npm.cmd run lint
+npm.cmd run build
+```
