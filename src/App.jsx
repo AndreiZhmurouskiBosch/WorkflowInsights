@@ -100,6 +100,19 @@ function AttributeList({ items, className = '' }) {
   )
 }
 
+function RevisionNote({ source, sectionMessage }) {
+  if (source?.matches_latest_revision !== false) return null
+  const text = source.message || (source.revision
+    ? `Evaluated on earlier revision ${source.revision.slice(0, 12)}`
+    : 'Evaluated on an earlier cart revision')
+  if (sectionMessage && sectionMessage.includes(text)) return null
+  return (
+    <p className={`field-note${source.status === 'partial' ? ' field-note--warning' : ''}`}>
+      {text}
+    </p>
+  )
+}
+
 function Pane({ id, title, status, children }) {
   return (
     <section className="pane" aria-labelledby={`${id}-title`}>
@@ -197,6 +210,8 @@ function App() {
   const splitCase = insight?.split_case
   const catalogue = insight?.catalogue
   const missedSavings = insight?.missed_savings
+  const summarySource = insight?.sources?.summary
+  const splitSource = insight?.sources?.split_case
   const sources = insight?.sources ? Object.entries(insight.sources) : []
 
   return (
@@ -352,6 +367,7 @@ function App() {
                   },
                 ]}
               />
+              <RevisionNote source={summarySource} sectionMessage={insight.summary?.message} />
             </Pane>
 
             <Pane id="mandatory-documents" title="Mandatory Documents" status={pruefbogen?.status}>
@@ -373,22 +389,27 @@ function App() {
                 </p>
               )}
               {pruefbogen?.message && <p className="field-note">{pruefbogen.message}</p>}
+              <RevisionNote source={summarySource} sectionMessage={pruefbogen?.message} />
               <CheckNote check={insight.mandatory_documents?.other_documents} label="Other Mandatory Documents" />
             </Pane>
 
             <Pane id="recommendation" title="Catalog Availability" status={catalogue?.status}>
               {catalogue?.item_count != null ? (
-                <AttributeList
-                  items={[
-                    { key: 'total', label: 'Total Evaluated Items', value: catalogue.item_count },
-                    { key: 'cat', label: 'Catalogue Items', value: catalogue.catalogue_item_count },
-                    { key: 'noncat', label: 'Non-Catalogue Items', value: catalogue.non_catalogue_item_count },
-                    { key: 'unknown', label: 'Unknown Classification', value: catalogue.unknown_item_count },
-                  ]}
-                />
+                <>
+                  <AttributeList
+                    items={[
+                      { key: 'total', label: 'Total Evaluated Items', value: catalogue.item_count },
+                      { key: 'cat', label: 'Catalogue Items', value: catalogue.catalogue_item_count },
+                      { key: 'noncat', label: 'Non-Catalogue Items', value: catalogue.non_catalogue_item_count },
+                      { key: 'unknown', label: 'Unknown Classification', value: catalogue.unknown_item_count },
+                    ]}
+                  />
+                  {catalogue.message && <p className="field-note">{catalogue.message}</p>}
+                </>
               ) : (
                 <p className="empty-note">{catalogue?.message || 'Catalogue classification not available.'}</p>
               )}
+              <RevisionNote source={summarySource} sectionMessage={catalogue?.message} />
               <CheckNote check={catalogue?.preferred_item} label="Preferred Item" />
               <CheckNote check={catalogue?.best_price} label="Best Price" />
             </Pane>
@@ -454,32 +475,38 @@ function App() {
                       </ul>
                     </div>
                   )}
+                  {splitCase.message && <p className="field-note">{splitCase.message}</p>}
                 </>
               ) : (
                 <p className="empty-note">{splitCase?.message || 'Split-case check not available.'}</p>
               )}
+              <RevisionNote source={splitSource} sectionMessage={splitCase?.message} />
               <CheckNote check={splitCase?.supplier_history_12_months} label="12-Month Supplier History" />
             </Pane>
 
             <Pane id="negotiation" title="Missed Savings & EasyRFQ" status={missedSavings?.status}>
               {typeof missedSavings?.easyrfx_started_not_used === 'boolean' ? (
-                <AttributeList
-                  items={[
-                    {
-                      key: 'easyrfx',
-                      label: 'EasyRFx Started but Not Used',
-                      value: formatBoolean(missedSavings.easyrfx_started_not_used),
-                    },
-                    {
-                      key: 'affected',
-                      label: 'Affected Items',
-                      value: missedSavings.affected_item_count,
-                    },
-                  ]}
-                />
+                <>
+                  <AttributeList
+                    items={[
+                      {
+                        key: 'easyrfx',
+                        label: 'EasyRFx Started but Not Used',
+                        value: formatBoolean(missedSavings.easyrfx_started_not_used),
+                      },
+                      {
+                        key: 'affected',
+                        label: 'Affected Items',
+                        value: missedSavings.affected_item_count,
+                      },
+                    ]}
+                  />
+                  {missedSavings.message && <p className="field-note">{missedSavings.message}</p>}
+                </>
               ) : (
                 <p className="empty-note">{missedSavings?.message || 'EasyRFx indicator not available.'}</p>
               )}
+              <RevisionNote source={summarySource} sectionMessage={missedSavings?.message} />
               <CheckNote
                 check={missedSavings?.negotiation_proposed_but_not_used}
                 label="Negotiation Proposed but Not Used"
@@ -514,7 +541,14 @@ function App() {
                         value: (
                           <span>
                             <StatusBadge status={source.status} />{' '}
-                            {source.generated_at ? `(${source.generated_at})` : source.message || ''}
+                            {source.generated_at ? `(${source.generated_at})` : ''}
+                            {source.revision ? (
+                              <>
+                                {' '}
+                                rev <code>{source.revision.slice(0, 12)}</code>
+                              </>
+                            ) : null}
+                            {source.message ? ` — ${source.message}` : ''}
                           </span>
                         ),
                       })),
