@@ -27,6 +27,7 @@ h1, h2 { overflow-wrap: anywhere; letter-spacing: 0; }
 .pane, .additional-information { min-width: 0; background: #fff; border-bottom: 1px solid #c8cdd0; }
 .pane { min-height: 92px; padding: 16px 20px; }
 .pane h2 { margin: 0 0 12px; font-size: 18px; line-height: 1.4; font-weight: 700; }
+#negotiation-title, .additional-information summary { color: #525f6b; }
 .attribute-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; margin: 0; }
 .attribute { min-width: 0; overflow-wrap: anywhere; }
 .attribute dt { margin-bottom: 4px; color: #525f6b; font-size: 13px; }
