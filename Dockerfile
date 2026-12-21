@@ -13,8 +13,7 @@ ARG HTTPS_PROXY=http://10.143.0.177:8080
 
 WORKDIR /app
 COPY package*.json ./
-RUN printf 'registry=https://registry.npmjs.org/\n@bosch:registry=https://artifactory.boschdevcloud.com/artifactory/api/npm/lab000089-npm-release-local/\n//artifactory.boschdevcloud.com/artifactory/api/npm/lab000089-npm-release-local/:_authToken=%s\n//artifactory.boschdevcloud.com/artifactory/api/npm/lab000089-npm-release-local/:email=%s\n' "$token" "$email" > /root/.npmrc \
-    && npm ci --loglevel verbose
+RUN npm ci --loglevel verbose
 COPY . .
 RUN npm run build
 
