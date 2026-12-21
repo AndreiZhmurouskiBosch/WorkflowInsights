@@ -11,10 +11,11 @@ ARG EMAIL_VALUE
 COPY package*.json ./
 
 # Dynamically generate the .npmrc file using the injected secret values
-RUN printf 'registry=https://registry.npmjs.org/\n\
+
+RUN printf "registry=https://registry.npmjs.org/\n\
 @bosch:registry=https://artifactory.boschdevcloud.com/artifactory/api/npm/lab000089-npm-release-local/\n\
 //artifactory.boschdevcloud.com/artifactory/api/npm/lab000089-npm-release-local/:_authToken=%s\n\
-//artifactory.boschdevcloud.com/artifactory/api/npm/lab000089-npm-release-local/:email=%s\n' \
+//artifactory.boschdevcloud.com/artifactory/api/npm/lab000089-npm-release-local/:email=%s\n" \
 "$TOKEN_VALUE" "$EMAIL_VALUE" > /root/.npmrc
 
 # Run npm ci (it will now successfully authenticate using /root/.npmrc)
