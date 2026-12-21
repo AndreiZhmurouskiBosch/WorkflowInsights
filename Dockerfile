@@ -6,10 +6,10 @@ ENV https_proxy=$https_proxy
 ENV HTTP_PROXY=$HTTP_PROXY
 ENV HTTPS_PROXY=$HTTPS_PROXY
 
-ARG http_proxy: http://10.143.0.177:8080
-ARG https_proxy: http://10.143.0.177:8080
-ARG HTTP_PROXY: http://10.143.0.177:8080
-ARG HTTPS_PROXY: http://10.143.0.177:8080
+ARG http_proxy=http://10.143.0.177:8080
+ARG https_proxy=http://10.143.0.177:8080
+ARG HTTP_PROXY=http://10.143.0.177:8080
+ARG HTTPS_PROXY=http://10.143.0.177:8080
 
 WORKDIR /app
 COPY package*.json ./
