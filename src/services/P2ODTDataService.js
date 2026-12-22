@@ -1,4 +1,4 @@
-import credentials from '../data/credentials.json';
+//import credentials from '../data/credentials.json';
 
 export class P2ODTDataService {
     // URL construction for API requests
