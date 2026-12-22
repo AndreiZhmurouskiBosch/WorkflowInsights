@@ -3,15 +3,10 @@ FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-# Declare the build arguments passed from OpenShift's BuildConfig
-ARG TOKEN_VALUE
-ARG EMAIL_VALUE
-
 # Copy dependency manifests
 COPY package*.json ./
 
 # Dynamically generate the .npmrc file using the injected secret values
-
 RUN echo "Token length: ${#TOKEN_VALUE}, Email length: ${#EMAIL_VALUE}"
 
 RUN printf "registry=https://registry.npmjs.org/\n\
