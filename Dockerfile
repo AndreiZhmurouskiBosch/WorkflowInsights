@@ -12,6 +12,8 @@ COPY package*.json ./
 
 # Dynamically generate the .npmrc file using the injected secret values
 
+RUN echo "Token length: ${#TOKEN_VALUE}, Email length: ${#EMAIL_VALUE}"
+
 RUN printf "registry=https://registry.npmjs.org/\n\
 @bosch:registry=https://artifactory.boschdevcloud.com/artifactory/api/npm/lab000089-npm-release-local/\n\
 //artifactory.boschdevcloud.com/artifactory/api/npm/lab000089-npm-release-local/:_authToken=%s\n\
